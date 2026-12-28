@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>A Nagy Híd-Párbaj 3D: Kézi Építés vs. AI-Robotok</title>
+<style>
+  :root {
+    --bg-glass: rgba(15, 23, 42, 0.82);
+    --bg-glass-strong: rgba(15, 23, 42, 0.94);
+    --border-glass: rgba(148, 163, 184, 0.24);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent-blue: #38bdf8;
+    --accent-green: #22c55e;
+    --accent-amber: #f59e0b;
+    --accent-red: #ef4444;
+    --accent-purple: #a855f7;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0f172a;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text-main);
+  }
+
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* HUD Layout */
+  .hud-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px;
+    z-index: 10;
+  }
+
+  .hud-interactive {
+    pointer-events: auto;
+  }
+
+  /* Top Bar */
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .panel {
+    background: var(--bg-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border-glass);
+    border-radius: 12px;
+    padding: 6px 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-badge {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    color: #fff;
+    font-weight: 800;
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+  }
+
+  .brand-title {
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: -0.2px;
+  }
+
+  .mode-switcher {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .mode-btn:hover {
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .mode-btn.active {
+    background: var(--accent-blue);
+    color: #0f172a;
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+  }
+
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+  }
+
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+  }
+
+  .stat-value {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stability-bar-wrap {
+    width: 72px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+
+  .stability-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--accent-green);
+    transition: width 0.2s, background-color 0.2s;
+  }
+
+  /* Right Action Cluster */
+  .right-actions {
+    position: fixed;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 12;
+  }
+
+  .action-btn {
+    border: none;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    transition: transform 0.12s ease, filter 0.15s ease;
+    letter-spacing: 0.3px;
+  }
+
+  .action-btn:active {
+    transform: scale(0.96);
+  }
+
+  .btn-launch {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+    font-size: 14px;
+    padding: 14px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .btn-launch:hover {
+    filter: brightness(1.08);
+  }
+
+  .btn-launch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-reset {
+    background: var(--bg-glass-strong);
+    color: var(--text-main);
+    border: 1px solid var(--border-glass);
+  }
+
+  .btn-reset:hover {
+    background: rgba(30, 41, 59, 0.96);
+  }
+
+  .btn-demolish {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    font-size: 12px;
+    padding: 9px 12px;
+  }
+
+  .btn-demolish:hover {
+    background: rgba(245, 158, 11, 0.3);
+  }
+
+  /* Toast / Status Banner */
+  .toast-container {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 20;
+    pointer-events: none;
+    max-width: 90vw;
+  }
+
+  .toast {
+    background: var(--bg-glass-strong);
+    border: 1px solid var(--border-glass);
+    color: var(--text-main);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    animation: fadeSlide 0.2s ease;
+    text-align: center;
+  }
+
+  .toast.warn { border-color: var(--accent-amber); color: #fde68a; }
+  .toast.error { border-color: var(--accent-red); color: #fecaca; }
+  .toast.success { border-color: var(--accent-green); color: #bbf7d0; }
+  .toast.ai { border-color: var(--accent-purple); color: #e9d5ff; }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Bottom Bar */
+  .bottom-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ai-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 820px;
+    width: 100%;
+  }
+
+  .ai-bar.hidden {
+    display: none;
+  }
+
+  .ai-input-wrap {
+    display: flex;
+    flex: 1;
+    min-width: 220px;
+    gap: 6px;
+  }
+
+  .ai-input {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border-glass);
+    border-radius: 8px;
+    color: var(--text-main);
+    padding: 7px 10px;
+    font-size: 12px;
+    outline: none;
+  }
+
+  .ai-input:focus {
+    border-color: var(--accent-purple);
+  }
+
+  .ai-send-btn {
+    background: linear-gradient(135deg, #a855f7, #6366f1);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: center;
+  }
+
+  .ai-chip {
+    background: rgba(168, 85, 247, 0.16);
+    border: 1px solid rgba(168, 85, 247, 0.38);
+    color: #e9d5ff;
+    border-radius: 99px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .ai-chip:hover {
+    background: rgba(168, 85, 247, 0.32);
+  }
+
+  .tools-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .tool-btn {
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.12s ease;
+  }
+
+  .tool-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .tool-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: var(--accent-blue);
+    color: #fff;
+  }
+
+  .tool-btn.delete-tool.active {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: var(--accent-red);
+  }
+
+  .tool-cost {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .color-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .help-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    background: rgba(15, 23, 42, 0.65);
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+
+  /* Result Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.65);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    background: var(--bg-glass-strong);
+    border: 1px solid var(--border-glass);
+    border-radius: 18px;
+    padding: 22px 24px;
+    max-width: 400px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-card h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+
+  .modal-card p {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .modal-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .modal-stat-box {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+    padding: 8px;
+  }
+
+  .modal-stat-box .val {
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .modal-stat-box .lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 720px) {
+    .brand-title { display: none; }
+    .right-actions {
+      top: auto;
+      bottom: 145px;
+      right: 10px;
+      transform: none;
+    }
+    .action-btn {
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .btn-launch {
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+    .help-hint { display: none; }
+  }
+  #loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 50;
+    color: #f8fafc;
+    font-size: 14px;
+    text-align: center;
+    padding: 20px;
+  }
+  #loading-overlay.hidden { display: none; }
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(56, 189, 248, 0.25);
+    border-top-color: #38bdf8;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='48'>🚂</text></svg>" />
+</head>
+<body>
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div id="loading-text">3D motor betöltése...</div>
+</div>
+<div id="canvas-container"></div>
+
+<div class="hud-layer">
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="panel brand hud-interactive">
+      <span class="brand-badge">3D PÁRBAJ</span>
+      <span class="brand-title">A Nagy Híd-Párbaj 3D</span>
+    </div>
+
+    <div class="panel mode-switcher hud-interactive" id="mode-switcher">
+      <button class="mode-btn active" data-mode="manual">👷 Kézi (Purista)</button>
+      <button class="mode-btn" data-mode="ai">🤖 AI-Robot</button>
+      <button class="mode-btn" data-mode="hybrid">⚡ Hibrid</button>
+    </div>
+
+    <div class="panel stats-bar hud-interactive">
+      <div class="stat-item">
+        <span class="stat-label">Költségvetés</span>
+        <span class="stat-value" id="stat-budget">$0 / $6,500</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Stabilitás</span>
+        <span class="stat-value" id="stat-stability">100%</span>
+        <div class="stability-bar-wrap">
+          <div class="stability-bar-fill" id="stability-fill"></div>
+        </div>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Állványzat</span>
+        <span class="stat-value" id="stat-scaffolds">0 db</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM DOCK -->
+  <div class="bottom-dock">
+    <!-- AI PROMPT BAR -->
+    <div class="panel ai-bar hud-interactive hidden" id="ai-bar">
+      <div class="ai-input-wrap">
+        <input type="text" class="ai-input" id="ai-prompt-input" placeholder="Parancs az AI-robotoknak (pl. Építs acél rácsos hidat!)..." />
+        <button class="ai-send-btn" id="ai-send-btn">🤖 Küldés</button>
+      </div>
+      <div class="ai-chips">
+        <button class="ai-chip" data-prompt="Építs acél rácsos hidat!">Építs acél rácsos hidat!</button>
+        <button class="ai-chip" data-prompt="Tegyél alá pillért a kanyonba!">Tegyél alá pillért a kanyonba!</button>
+        <button class="ai-chip" data-prompt="Erősítsd meg a síneket!">Erősítsd meg a síneket!</button>
+        <button class="ai-chip" data-prompt="Építs olcsó fa ívhidat!">Olcsó fa híd</button>
+        <button class="ai-chip" data-prompt="Újragenerálás">🔄 Újragenerálás</button>
+      </div>
+    </div>
+
+    <!-- BUILDING TOOLS -->
+    <div class="panel tools-bar hud-interactive" id="tools-bar">
+      <button class="tool-btn active" data-tool="scaffold">
+        <span class="color-dot" style="background:#f59e0b"></span>
+        Állványzat <span class="tool-cost">$30</span>
+      </button>
+      <button class="tool-btn" data-tool="wood">
+        <span class="color-dot" style="background:#b45309"></span>
+        Fa gerenda <span class="tool-cost">$60</span>
+      </button>
+      <button class="tool-btn" data-tool="steel">
+        <span class="color-dot" style="background:#64748b"></span>
+        Acél merevítő <span class="tool-cost">$140</span>
+      </button>
+      <button class="tool-btn" data-tool="rail">
+        <span class="color-dot" style="background:#38bdf8"></span>
+        Vasúti sín <span class="tool-cost">$110</span>
+      </button>
+      <button class="tool-btn delete-tool" data-tool="delete">
+        🗑️ Törlés
+      </button>
+      <button class="tool-btn" id="mirror-btn" title="Szimmetrikus építés mindkét sínoldalra">
+        🪞 Szimmetria: BE
+      </button>
+    </div>
+
+    <div class="help-hint" id="help-hint">
+      👷 Kattints egy zöld/kék csomópontra a munkás mozgatásához, majd húzz gerendát a hatósugáron belül! (Forgatás: egér/ujj)
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT ACTION BUTTONS -->
+<div class="right-actions hud-interactive">
+  <button class="action-btn btn-launch" id="btn-launch">🚂 VONAT INDÍTÁSA</button>
+  <button class="action-btn btn-demolish" id="btn-demolish">🧹 Állványzat bontása</button>
+  <button class="action-btn btn-reset" id="btn-reset">🔄 ÚJRAÉPÍTÉS</button>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- RESULT MODAL -->
+<div class="modal-backdrop" id="result-modal">
+  <div class="modal-card">
+    <h2 id="modal-title">Eredmény</h2>
+    <p id="modal-desc"></p>
+    <div class="modal-stats">
+      <div class="modal-stat-box">
+        <div class="val" id="modal-cost">$0</div>
+        <div class="lbl">Felhasznált keret</div>
+      </div>
+      <div class="modal-stat-box">
+        <div class="val" id="modal-stress">0%</div>
+        <div class="lbl">Max terhelés</div>
+      </div>
+    </div>
+    <button class="action-btn btn-launch" style="width:100%" id="modal-close-btn">Vissza az építéshez</button>
+  </div>
+</div>
+
+<script type="module">
+const loadingOverlay = document.getElementById('loading-overlay');
+const loadingText = document.getElementById('loading-text');
+
+async function loadThree() {
+  const cdns = [
+    'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
+    'https://unpkg.com/three@0.170.0/build/three.module.js',
+    'https://esm.sh/three@0.170.0',
+  ];
+  let lastErr = null;
+  for (const url of cdns) {
+    try {
+      return await import(url);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Nem sikerült betölteni a Three.js könyvtárat egyik CDN-ről sem.');
+}
+
+class SimpleOrbitControls {
+  constructor(camera, domElement, THREE_LIB) {
+    this.camera = camera;
+    this.domElement = domElement;
+    this.THREE = THREE_LIB;
+    this.target = new THREE_LIB.Vector3(0, 0, 0);
+    this.enableDamping = true;
+    this.dampingFactor = 0.07;
+    this.maxPolarAngle = Math.PI * 0.48;
+    this.minPolarAngle = 0.08;
+    this.minDistance = 12;
+    this.maxDistance = 72;
+
+    this._spherical = new THREE_LIB.Spherical();
+    this._targetSpherical = new THREE_LIB.Spherical();
+    this._panOffset = new THREE_LIB.Vector3();
+    this._targetPan = new THREE_LIB.Vector3();
+    this._pointers = new Map();
+    this._prevPinchDist = null;
+    this._mode = null; // 'orbit' | 'pan'
+
+    // Initialize spherical from current camera position relative to target
+    const offset = camera.position.clone().sub(this.target);
+    this._spherical.setFromVector3(offset);
+    this._targetSpherical.copy(this._spherical);
+
+    domElement.style.touchAction = 'none';
+    domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    domElement.addEventListener('pointerdown', (e) => {
+      this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._pointers.size === 1) {
+        this._mode = e.button === 2 ? 'pan' : 'orbit';
+      } else if (this._pointers.size === 2) {
+        this._mode = 'pinch';
+        this._prevPinchDist = this._getPinchDist();
+      }
+    });
+
+    domElement.addEventListener('pointermove', (e) => {
+      const prev = this._pointers.get(e.pointerId);
+      if (!prev) return;
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+
+      if (this._pointers.size === 2) {
+        const dist = this._getPinchDist();
+        if (this._prevPinchDist !== null && dist > 0) {
+          const factor = this._prevPinchDist / dist;
+          this._targetSpherical.radius = THREE_LIB.MathUtils.clamp(
+            this._targetSpherical.radius * factor,
+            this.minDistance,
+            this.maxDistance
+          );
+        }
+        this._prevPinchDist = dist;
+        return;
+      }
+
+      if (this._mode === 'orbit') {
+        const rotSpeed = 0.0065;
+        this._targetSpherical.theta -= dx * rotSpeed;
+        this._targetSpherical.phi = THREE_LIB.MathUtils.clamp(
+          this._targetSpherical.phi - dy * rotSpeed,
+          this.minPolarAngle,
+          this.maxPolarAngle
+        );
+      } else if (this._mode === 'pan') {
+        const panSpeed = this._targetSpherical.radius * 0.0016;
+        const right = new THREE_LIB.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        const up = new THREE_LIB.Vector3().setFromMatrixColumn(camera.matrix, 1);
+        this._targetPan.addScaledVector(right, -dx * panSpeed);
+        this._targetPan.addScaledVector(up, dy * panSpeed);
+      }
+    });
+
+    const endPointer = (e) => {
+      this._pointers.delete(e.pointerId);
+      if (this._pointers.size < 2) this._prevPinchDist = null;
+      if (this._pointers.size === 0) this._mode = null;
+    };
+    domElement.addEventListener('pointerup', endPointer);
+    domElement.addEventListener('pointercancel', endPointer);
+    domElement.addEventListener('pointerleave', endPointer);
+
+    domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.09 : 0.92;
+      this._targetSpherical.radius = THREE_LIB.MathUtils.clamp(
+        this._targetSpherical.radius * factor,
+        this.minDistance,
+        this.maxDistance
+      );
+    }, { passive: false });
+  }
+
+  _getPinchDist() {
+    const pts = Array.from(this._pointers.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+
+  syncFromCamera() {
+    const offset = this.camera.position.clone().sub(this.target);
+    this._spherical.setFromVector3(offset);
+    this._targetSpherical.copy(this._spherical);
+  }
+
+  update() {
+    const alpha = this.enableDamping ? this.dampingFactor : 1.0;
+    this._spherical.radius += (this._targetSpherical.radius - this._spherical.radius) * alpha;
+    this._spherical.theta += (this._targetSpherical.theta - this._spherical.theta) * alpha;
+    this._spherical.phi += (this._targetSpherical.phi - this._spherical.phi) * alpha;
+
+    const deltaPan = this._targetPan.clone().sub(this._panOffset).multiplyScalar(alpha);
+    this._panOffset.add(deltaPan);
+    this.target.add(deltaPan);
+
+    const offset = new this.THREE.Vector3().setFromSpherical(this._spherical);
+    this.camera.position.copy(this.target).add(offset);
+    this.camera.lookAt(this.target);
+  }
+}
+
+try {
+const THREE = await loadThree();
+
+// ============================================================================
+// 1. CONSTANTS & CONFIGURATION
+// ============================================================================
+const BUDGET_MAX = 6500;
+const BAY_WIDTH = 4;
+const RAIL_Z = 1.5; // Parallel rails at z = -1.5 and z = +1.5
+const CRANE_REACH = 8.8; // Physical reach of worker/crane in meters
+const GRAVITY = -18.0; // Tuned for snappy, dramatic 3D bridge physics
+
+const MATERIALS = {
+  scaffold: {
+    name: 'Állványzat',
+    cost: 30,
+    color: 0xf59e0b,
+    radius: 0.11,
+    stiffness: 0.72,
+    maxStrain: 0.032,
+    density: 12,
+  },
+  wood: {
+    name: 'Fa gerenda',
+    cost: 60,
+    color: 0xb45309,
+    radius: 0.16,
+    stiffness: 0.85,
+    maxStrain: 0.042,
+    density: 22,
+  },
+  steel: {
+    name: 'Acél merevítő',
+    cost: 140,
+    color: 0x64748b,
+    radius: 0.19,
+    stiffness: 0.98,
+    maxStrain: 0.085,
+    density: 42,
+  },
+  rail: {
+    name: 'Vasúti sín',
+    cost: 110,
+    color: 0x38bdf8,
+    radius: 0.17,
+    stiffness: 0.96,
+    maxStrain: 0.078,
+    density: 36,
+  }
+};
+
+// ============================================================================
+// 2. THREE.JS SCENE, CAMERA, RENDERER, LIGHTING
+// ============================================================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.FogExp2(0x9bd6f0, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 250);
+camera.position.set(0, 14, 34);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+container.appendChild(renderer.domElement);
+
+const controls = new SimpleOrbitControls(camera, renderer.domElement, THREE);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.48;
+controls.minDistance = 12;
+controls.maxDistance = 72;
+controls.target.set(0, -1, 0);
+controls.syncFromCamera();
+
+// Lighting
+const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x92400e, 0.75);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
+sunLight.position.set(24, 38, 22);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 110;
+const d = 32;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// ============================================================================
+// 3. PROCEDURAL LOW-POLY CANYON ENVIRONMENT
+// ============================================================================
+const envGroup = new THREE.Group();
+scene.add(envGroup);
+
+function buildEnvironment() {
+  // Rock & Grass materials
+  const cliffMat = new THREE.MeshStandardMaterial({ color: 0xc27848, roughness: 0.9, flatShading: true });
+  const darkRockMat = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.95, flatShading: true });
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85, flatShading: true });
+  const riverMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.88 });
+  const railBedMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, flatShading: true });
+
+  // Left Cliff (x from -46 to -16)
+  const leftCliffGeo = new THREE.BoxGeometry(30, 18, 36);
+  const leftCliff = new THREE.Mesh(leftCliffGeo, cliffMat);
+  leftCliff.position.set(-31, -9, 0);
+  leftCliff.receiveShadow = true;
+  leftCliff.castShadow = true;
+  envGroup.add(leftCliff);
+
+  const leftTop = new THREE.Mesh(new THREE.BoxGeometry(30, 0.8, 36), grassMat);
+  leftTop.position.set(-31, -0.35, 0);
+  leftTop.receiveShadow = true;
+  envGroup.add(leftTop);
+
+  // Right Cliff (x from +16 to +46)
+  const rightCliff = new THREE.Mesh(leftCliffGeo, cliffMat);
+  rightCliff.position.set(31, -9, 0);
+  rightCliff.receiveShadow = true;
+  rightCliff.castShadow = true;
+  envGroup.add(rightCliff);
+
+  const rightTop = new THREE.Mesh(new THREE.BoxGeometry(30, 0.8, 36), grassMat);
+  rightTop.position.set(31, -0.35, 0);
+  rightTop.receiveShadow = true;
+  envGroup.add(rightTop);
+
+  // Canyon Floor & River
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(40, 2, 40), darkRockMat);
+  floor.position.set(0, -13.2, 0);
+  floor.receiveShadow = true;
+  envGroup.add(floor);
+
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(34, 42), riverMat);
+  river.rotation.x = -Math.PI / 2;
+  river.position.set(0, -12.1, 0);
+  envGroup.add(river);
+
+  // Canyon floor anchor pads (at x = -8, 0, +8)
+  [-8, 0, 8].forEach(px => {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 1.4, 6), darkRockMat);
+    pad.position.set(px, -12.4, 0);
+    pad.receiveShadow = true;
+    pad.castShadow = true;
+    envGroup.add(pad);
+  });
+
+  // Bank approach rails (permanent on cliffs)
+  [-23, 23].forEach(bx => {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(14, 0.25, 4.2), railBedMat);
+    bed.position.set(bx, -0.1, 0);
+    bed.receiveShadow = true;
+    envGroup.add(bed);
+
+    [-RAIL_Z, RAIL_Z].forEach(rz => {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(14, 0.18, 0.18), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 }));
+      r.position.set(bx, 0.08, rz);
+      r.castShadow = true;
+      envGroup.add(r);
+    });
+  });
+
+  // Decorative low-poly boulders & pine trees on banks
+  const treeMat = new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, flatShading: true });
+  const treePositions = [
+    [-22, 0, -7], [-26, 0, 8], [-19, 0, 10], [-29, 0, -11],
+    [21, 0, -8], [25, 0, 7], [28, 0, -6], [20, 0, 11]
+  ];
+  treePositions.forEach(([tx, ty, tz]) => {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.4, 5), trunkMat);
+    trunk.position.y = 0.7;
+    trunk.castShadow = true;
+    g.add(trunk);
+    const cone1 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), treeMat);
+    cone1.position.y = 2.1;
+    cone1.castShadow = true;
+    g.add(cone1);
+    const cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.8, 6), treeMat);
+    cone2.position.y = 3.2;
+    cone2.castShadow = true;
+    g.add(cone2);
+    g.position.set(tx, ty, tz);
+    envGroup.add(g);
+  });
+
+  // Distant canyon walls for depth
+  for (let i = 0; i < 10; i++) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(3 + (i % 3) * 1.6, 0), cliffMat);
+    rock.position.set((i % 2 === 0 ? -1 : 1) * (20 + (i % 4) * 5), -6 + (i % 3) * 3, -22 - (i % 3) * 4);
+    rock.scale.set(1.5, 2.4, 1.2);
+    envGroup.add(rock);
+  }
+}
+buildEnvironment();
+
+// ============================================================================
+// 4. GAME STATE & GRID NODES
+// ============================================================================
+const state = {
+  mode: 'manual', // 'manual' | 'ai' | 'hybrid'
+  tool: 'scaffold', // 'scaffold' | 'wood' | 'steel' | 'rail' | 'delete'
+  mirrorZ: true,
+  phase: 'build', // 'build' | 'test' | 'ended'
+  selectedNodeId: null,
+  budgetUsed: 0,
+  maxStressRatio: 0,
+  aiHallucinated: false,
+  lastAiPrompt: 'Építs acél rácsos hidat!',
+};
+
+// Grid nodes: x in [-16..16 step 4], y in [-12, -8, -4, 0, 4, 8], z in [-1.5, +1.5]
+const nodes = [];
+const nodeMap = new Map(); // key "x,y,z" -> node
+const beams = []; // { id, nA, nB, type, restLen, mesh, broken, stress, strainTimer }
+
+function nodeKey(x, y, z) {
+  return `${x},${y},${z}`;
+}
+
+function initGridNodes() {
+  nodes.length = 0;
+  nodeMap.clear();
+  const xs = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
+  const ys = [-12, -8, -4, 0, 4, 8];
+  const zs = [-RAIL_Z, RAIL_Z];
+
+  let id = 0;
+  for (const x of xs) {
+    for (const y of ys) {
+      for (const z of zs) {
+        // Skip underground nodes inside cliffs
+        if ((x <= -16 || x >= 16) && y < -4) continue;
+        // Canyon floor anchors only at x = -8, 0, 8
+        if (y === -12 && x !== -8 && x !== 0 && x !== 8) continue;
+
+        const isCliffAnchor = (x === -16 || x === 16) && (y === 0 || y === -4);
+        const isFloorAnchor = y === -12 && (x === -8 || x === 0 || x === 8);
+        const fixed = isCliffAnchor || isFloorAnchor;
+
+        const node = {
+          id: id++,
+          x, y, z,
+          basePos: new THREE.Vector3(x, y, z),
+          pos: new THREE.Vector3(x, y, z),
+          prevPos: new THREE.Vector3(x, y, z),
+          acc: new THREE.Vector3(0, 0, 0),
+          mass: 10,
+          fixed,
+          grounded: fixed, // BFS from fixed anchors
+          mesh: null,
+        };
+        nodes.push(node);
+        nodeMap.set(nodeKey(x, y, z), node);
+      }
+    }
+  }
+}
+
+// Node Visuals
+const nodeGroup = new THREE.Group();
+scene.add(nodeGroup);
+const beamGroup = new THREE.Group();
+scene.add(beamGroup);
+
+const nodeGeo = new THREE.SphereGeometry(0.28, 12, 12);
+const anchorGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+
+function createNodeMeshes() {
+  while (nodeGroup.children.length) nodeGroup.remove(nodeGroup.children[0]);
+  for (const n of nodes) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: n.fixed ? 0x22c55e : 0x475569,
+      emissive: n.fixed ? 0x14532d : 0x000000,
+      roughness: 0.4,
+      transparent: true,
+      opacity: n.fixed ? 0.95 : 0.45,
+    });
+    const mesh = new THREE.Mesh(n.fixed ? anchorGeo : nodeGeo, mat);
+    mesh.position.copy(n.pos);
+    mesh.userData = { nodeId: n.id };
+    n.mesh = mesh;
+    nodeGroup.add(mesh);
+  }
+}
+
+initGridNodes();
+createNodeMeshes();
+
+// ============================================================================
+// 5. WORKER / CRANE (KÉZI MÓD) & AI ROBOTS (AI MÓD)
+// ============================================================================
+const worker = {
+  currentNodeId: nodeMap.get(nodeKey(-16, 0, RAIL_Z)).id,
+  targetNodeId: null,
+  pos: new THREE.Vector3(-16, 0, RAIL_Z),
+  falling: false,
+  vy: 0,
+  mesh: null,
+  reachRing: null,
+};
+
+function createWorkerMesh() {
+  const g = new THREE.Group();
+  // Base / Crane platform
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+  base.position.y = 0.2;
+  base.castShadow = true;
+  g.add(base);
+  // Worker body
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.75, 8), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+  body.position.y = 0.75;
+  body.castShadow = true;
+  g.add(body);
+  // Hard hat
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfef08a }));
+  head.position.y = 1.25;
+  g.add(head);
+  // Mini crane boom
+  const boom = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
+  boom.position.set(0.35, 1.1, 0);
+  boom.rotation.z = -0.5;
+  g.add(boom);
+
+  // Reach indicator ring
+  const ringGeo = new THREE.RingGeometry(CRANE_REACH - 0.12, CRANE_REACH, 48);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.38 });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.position.y = 0.15;
+  g.add(ring);
+  worker.reachRing = ring;
+
+  worker.mesh = g;
+  worker.mesh.position.copy(worker.pos);
+  scene.add(g);
+}
+createWorkerMesh();
+
+// AI Robots
+const aiRobots = [];
+const aiQueue = []; // { type: 'beam', nA, nB, matType }
+let aiBuildTimer = 0;
+
+function createRobotMesh(colorAccent = 0x38bdf8) {
+  const g = new THREE.Group();
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 }));
+  chassis.position.y = 0.45;
+  chassis.castShadow = true;
+  g.add(chassis);
+
+  // Tracks/wheels
+  [-0.45, 0.45].forEach(wz => {
+    const track = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.32, 0.22), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    track.position.set(0, 0.18, wz);
+    g.add(track);
+  });
+
+  // Glowing visor
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 0.6), new THREE.MeshStandardMaterial({ color: colorAccent, emissive: colorAccent, emissiveIntensity: 0.8 }));
+  visor.position.set(0.48, 0.62, 0);
+  g.add(visor);
+
+  // Articulated arm
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.16), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+  arm.position.set(0.2, 1.05, 0);
+  arm.rotation.z = -0.45;
+  g.add(arm);
+
+  g.visible = false;
+  scene.add(g);
+  return { mesh: g, pos: new THREE.Vector3(-16, 0, 0), target: new THREE.Vector3(-16, 0, 0), arm };
+}
+aiRobots.push(createRobotMesh(0x38bdf8));
+aiRobots.push(createRobotMesh(0xa855f7));
+
+// ============================================================================
+// 6. CONNECTIVITY & STRICT PHYSICAL CONSTRUCTION RULES
+// ============================================================================
+function recomputeConnectivity() {
+  for (const n of nodes) n.grounded = n.fixed;
+  const queue = nodes.filter(n => n.fixed);
+  let head = 0;
+  while (head < queue.length) {
+    const curr = queue[head++];
+    for (const b of beams) {
+      if (b.broken) continue;
+      if (b.nA === curr && !b.nB.grounded) {
+        b.nB.grounded = true;
+        queue.push(b.nB);
+      } else if (b.nB === curr && !b.nA.grounded) {
+        b.nA.grounded = true;
+        queue.push(b.nA);
+      }
+    }
+  }
+  updateStatsUI();
+}
+
+function getBeamBetween(nA, nB) {
+  return beams.find(b => !b.broken && ((b.nA === nA && b.nB === nB) || (b.nA === nB && b.nB === nA)));
+}
+
+function canPlaceBeam(nA, nB, matType, bypassCraneCheck = false) {
+  if (!nA || !nB || nA === nB) return { ok: false, reason: 'Érvénytelen csomópont.' };
+  const dist = nA.basePos.distanceTo(nB.basePos);
+  if (dist > 6.5) return { ok: false, reason: 'Túl hosszú fesztáv (max 6.5 m)!' };
+
+  // Rail must be horizontal at y = 0 along X
+  if (matType === 'rail') {
+    if (nA.y !== 0 || nB.y !== 0 || nA.z !== nB.z || Math.abs(nA.x - nB.x) !== BAY_WIDTH) {
+      return { ok: false, reason: 'A vasúti sín csak a pályaszinten (Y=0) haladhat!' };
+    }
+  }
+
+  if (getBeamBetween(nA, nB)) return { ok: false, reason: 'Itt már van elem!' };
+
+  const cost = MATERIALS[matType].cost;
+  if (state.budgetUsed + cost > BUDGET_MAX) {
+    return { ok: false, reason: 'Elfogyott a költségvetés!' };
+  }
+
+  // Strict Physical Rule: NO floating construction!
+  if (!nA.grounded && !nB.grounded) {
+    return { ok: false, reason: 'NINCS lebegő építés! Legalább az egyik végének stabil ponthoz kell csatlakoznia!' };
+  }
+
+  if (!bypassCraneCheck) {
+    const wPos = worker.pos;
+    if (wPos.distanceTo(nA.basePos) > CRANE_REACH || wPos.distanceTo(nB.basePos) > CRANE_REACH) {
+      return { ok: false, reason: 'Nincs a munkás/daru hatósugarán belül! Mozgasd közelebb!' };
+    }
+  }
+
+  return { ok: true };
+}
+
+function addBeam(nA, nB, matType, bypassCraneCheck = false) {
+  const check = canPlaceBeam(nA, nB, matType, bypassCraneCheck);
+  if (!check.ok) {
+    if (!bypassCraneCheck) showToast(check.reason, 'warn');
+    return false;
+  }
+
+  const matInfo = MATERIALS[matType];
+  const restLen = nA.basePos.distanceTo(nB.basePos);
+  const geo = new THREE.CylinderGeometry(matInfo.radius, matInfo.radius, 1, 8);
+  const mat = new THREE.MeshStandardMaterial({
+    color: matInfo.color,
+    roughness: matType === 'steel' || matType === 'rail' ? 0.35 : 0.8,
+    metalness: matType === 'steel' || matType === 'rail' ? 0.65 : 0.05,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  const beam = {
+    id: Math.random().toString(36).slice(2),
+    nA, nB,
+    type: matType,
+    restLen,
+    mesh,
+    broken: false,
+    stress: 0,
+    overloadSteps: 0,
+  };
+  mesh.userData = { beamId: beam.id };
+  updateBeamTransform(beam);
+  beamGroup.add(mesh);
+  beams.push(beam);
+
+  state.budgetUsed += matInfo.cost;
+  recomputeConnectivity();
+  return true;
+}
+
+function removeBeam(beam, refund = true) {
+  if (!beam || beam.broken) return;
+  beamGroup.remove(beam.mesh);
+  beam.mesh.geometry.dispose();
+  beam.mesh.material.dispose();
+  const idx = beams.indexOf(beam);
+  if (idx !== -1) beams.splice(idx, 1);
+  if (refund) state.budgetUsed = Math.max(0, state.budgetUsed - MATERIALS[beam.type].cost);
+  recomputeConnectivity();
+  checkWorkerStability();
+}
+
+function checkWorkerStability() {
+  const currNode = nodes.find(n => n.id === worker.currentNodeId);
+  if (currNode && !currNode.grounded && !worker.falling) {
+    worker.falling = true;
+    worker.vy = 0;
+    showToast('Az állványzat összedőlt a munkás alatt!', 'error');
+  }
+}
+
+function updateBeamTransform(beam) {
+  const pA = beam.nA.pos;
+  const pB = beam.nB.pos;
+  const dir = new THREE.Vector3().subVectors(pB, pA);
+  const len = dir.length();
+  beam.mesh.position.copy(pA).addScaledVector(dir, 0.5);
+  beam.mesh.scale.set(1, Math.max(0.01, len), 1);
+  if (len > 0.0001) {
+    beam.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  }
+}
+
+// ============================================================================
+// 7. PARTICLE SYSTEM (STEAM, SPARKS, DUST)
+// ============================================================================
+const particles = [];
+const particleGeo = new THREE.DodecahedronGeometry(0.22, 0);
+
+function spawnParticle(pos, vel, color, life = 1.0, scale = 1.0) {
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+  const mesh = new THREE.Mesh(particleGeo, mat);
+  mesh.position.copy(pos);
+  mesh.scale.setScalar(scale);
+  scene.add(mesh);
+  particles.push({ mesh, vel: vel.clone(), life, maxLife: life, scale });
+}
+
+function spawnBurst(pos, count, color, speed = 7, scale = 1.2) {
+  for (let i = 0; i < count; i++) {
+    const vel = new THREE.Vector3(
+      (Math.random() - 0.5) * speed,
+      Math.random() * speed * 0.8 + 1.5,
+      (Math.random() - 0.5) * speed
+    );
+    spawnParticle(pos, vel, color, 0.6 + Math.random() * 0.6, scale);
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      scene.remove(p.mesh);
+      p.mesh.material.dispose();
+      particles.splice(i, 1);
+      continue;
+    }
+    p.vel.y += GRAVITY * 0.35 * dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    const ratio = p.life / p.maxLife;
+    p.mesh.material.opacity = ratio;
+    p.mesh.scale.setScalar(p.scale * (0.4 + 0.6 * ratio));
+  }
+}
+
+// ============================================================================
+// 8. STEAM LOCOMOTIVE + 2 FREIGHT WAGONS
+// ============================================================================
+const trainGroup = new THREE.Group();
+scene.add(trainGroup);
+
+const vehicles = [];
+let steamTimer = 0;
+
+function createTrain() {
+  while (trainGroup.children.length) trainGroup.remove(trainGroup.children[0]);
+  vehicles.length = 0;
+
+  const configs = [
+    { name: 'loco', length: 4.8, mass: 1850, color: 0x1e293b, accent: 0xef4444, xOffset: -20 },
+    { name: 'wagon1', length: 3.8, mass: 950, color: 0x92400e, accent: 0xf59e0b, xOffset: -25.2 },
+    { name: 'wagon2', length: 3.8, mass: 950, color: 0x334155, accent: 0x38bdf8, xOffset: -30.0 },
+  ];
+
+  for (const cfg of configs) {
+    const g = new THREE.Group();
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(cfg.length, 0.5, 2.4),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+    );
+    chassis.position.y = 0.7;
+    chassis.castShadow = true;
+    g.add(chassis);
+
+    if (cfg.name === 'loco') {
+      // Boiler
+      const boiler = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.85, 0.85, 3.1, 12),
+        new THREE.MeshStandardMaterial({ color: cfg.color, metalness: 0.5, roughness: 0.4 })
+      );
+      boiler.rotation.z = Math.PI / 2;
+      boiler.position.set(0.5, 1.65, 0);
+      boiler.castShadow = true;
+      g.add(boiler);
+
+      // Cab
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 1.9, 2.3),
+        new THREE.MeshStandardMaterial({ color: cfg.accent, roughness: 0.5 })
+      );
+      cab.position.set(-1.5, 1.85, 0);
+      cab.castShadow = true;
+      g.add(cab);
+
+      // Smokestack
+      const stack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.2, 0.9, 8),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      );
+      stack.position.set(1.5, 2.65, 0);
+      g.add(stack);
+
+      // Headlight
+      const lamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.2 })
+      );
+      lamp.position.set(2.1, 1.65, 0);
+      g.add(lamp);
+    } else {
+      // Freight cargo
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.length - 0.3, 1.35, 2.2),
+        new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.75 })
+      );
+      box.position.y = 1.6;
+      box.castShadow = true;
+      g.add(box);
+    }
+
+    // Wheels
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.4 });
+    [-cfg.length * 0.32, cfg.length * 0.32].forEach(wx => {
+      [-RAIL_Z, RAIL_Z].forEach(wz => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 12), wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(wx, 0.42, wz);
+        g.add(w);
+      });
+    });
+
+    g.position.set(cfg.xOffset, 0, 0);
+    trainGroup.add(g);
+
+    vehicles.push({
+      ...cfg,
+      mesh: g,
+      pos: new THREE.Vector3(cfg.xOffset, 0, 0),
+      vel: new THREE.Vector3(0, 0, 0),
+      rotZ: 0,
+      rotX: 0,
+      angVelZ: 0,
+      derailed: false,
+    });
+  }
+}
+createTrain();
+
+// Find rail height & nodes under a given X and Z
+function sampleRailAt(x, z) {
+  if (x <= -16 || x >= 16) {
+    return { supported: true, y: 0, nA: null, nB: null, t: 0 };
+  }
+  for (const b of beams) {
+    if (b.broken || b.type !== 'rail') continue;
+    if (Math.abs(b.nA.basePos.z - z) > 0.5) continue;
+    const minX = Math.min(b.nA.pos.x, b.nB.pos.x);
+    const maxX = Math.max(b.nA.pos.x, b.nB.pos.x);
+    if (x >= minX - 0.15 && x <= maxX + 0.15) {
+      const span = b.nB.pos.x - b.nA.pos.x;
+      const t = Math.abs(span) > 0.01 ? THREE.MathUtils.clamp((x - b.nA.pos.x) / span, 0, 1) : 0.5;
+      const y = THREE.MathUtils.lerp(b.nA.pos.y, b.nB.pos.y, t);
+      return { supported: true, y, nA: b.nA, nB: b.nB, t };
+    }
+  }
+  return { supported: false, y: -999, nA: null, nB: null, t: 0 };
+}
+
+// ============================================================================
+// 9. 3D VERLET TRUSS PHYSICS ENGINE
+// ============================================================================
+function stepPhysics(dt) {
+  const SUBSTEPS = 14;
+  const subDt = dt / SUBSTEPS;
+
+  // Compute node masses from connected intact beams
+  for (const n of nodes) n.mass = 15;
+  for (const b of beams) {
+    if (b.broken) continue;
+    const m = MATERIALS[b.type].density * b.restLen * 0.5;
+    b.nA.mass += m;
+    b.nB.mass += m;
+  }
+
+  for (let s = 0; s < SUBSTEPS; s++) {
+    // 1. Reset accelerations & apply gravity
+    for (const n of nodes) {
+      if (n.fixed) continue;
+      n.acc.set(0, GRAVITY, 0);
+    }
+
+    // 2. Apply train wheel loads onto rail nodes
+    for (const v of vehicles) {
+      if (v.derailed) continue;
+      const axleOffsets = [-v.length * 0.32, v.length * 0.32];
+      const wheelMass = v.mass / 4; // 4 wheel contacts per vehicle
+      const wheelForce = wheelMass * GRAVITY * 1.45; // Scaled for visible truss deflection
+
+      for (const ax of axleOffsets) {
+        for (const wz of [-RAIL_Z, RAIL_Z]) {
+          const sample = sampleRailAt(v.pos.x + ax, wz);
+          if (sample.supported && sample.nA && sample.nB) {
+            if (!sample.nA.fixed) sample.nA.acc.y += (wheelForce * (1 - sample.t)) / sample.nA.mass;
+            if (!sample.nB.fixed) sample.nB.acc.y += (wheelForce * sample.t) / sample.nB.mass;
+          }
+        }
+      }
+    }
+
+    // 3. Verlet integration
+    const damping = 0.992;
+    for (const n of nodes) {
+      if (n.fixed) {
+        n.pos.copy(n.basePos);
+        n.prevPos.copy(n.basePos);
+        continue;
+      }
+      const vx = (n.pos.x - n.prevPos.x) * damping;
+      const vy = (n.pos.y - n.prevPos.y) * damping;
+      const vz = (n.pos.z - n.prevPos.z) * damping;
+      n.prevPos.copy(n.pos);
+      n.pos.x += vx + n.acc.x * subDt * subDt;
+      n.pos.y += vy + n.acc.y * subDt * subDt;
+      n.pos.z += vz + n.acc.z * subDt * subDt;
+
+      // Canyon floor collision
+      if (n.pos.y < -12.0) {
+        n.pos.y = -12.0;
+      }
+    }
+
+    // 4. Solve distance constraints & measure strain
+    for (let iter = 0; iter < 6; iter++) {
+      for (const b of beams) {
+        if (b.broken) continue;
+        const diff = new THREE.Vector3().subVectors(b.nB.pos, b.nA.pos);
+        const len = diff.length();
+        if (len < 0.0001) continue;
+
+        const strain = Math.abs(len - b.restLen) / b.restLen;
+        const matInfo = MATERIALS[b.type];
+
+        if (iter === 5) {
+          b.stress = strain / matInfo.maxStrain;
+          if (b.stress > state.maxStressRatio) state.maxStressRatio = b.stress;
+          if (b.stress > 1.0) {
+            b.overloadSteps++;
+            if (b.overloadSteps > 4) {
+              b.broken = true;
+              b.mesh.visible = false;
+              const mid = new THREE.Vector3().addVectors(b.nA.pos, b.nB.pos).multiplyScalar(0.5);
+              spawnBurst(mid, 14, 0xfbbf24, 9, 1.1);
+              spawnBurst(mid, 8, 0x78716c, 5, 1.4);
+              continue;
+            }
+          } else {
+            b.overloadSteps = Math.max(0, b.overloadSteps - 1);
+          }
+        }
+
+        const correction = (len - b.restLen) / len * matInfo.stiffness;
+        const invMassA = b.nA.fixed ? 0 : 1 / b.nA.mass;
+        const invMassB = b.nB.fixed ? 0 : 1 / b.nB.mass;
+        const totalInvMass = invMassA + invMassB;
+        if (totalInvMass === 0) continue;
+
+        const corrVec = diff.multiplyScalar(correction / totalInvMass);
+        if (!b.nA.fixed) b.nA.pos.addScaledVector(corrVec, invMassA);
+        if (!b.nB.fixed) b.nB.pos.addScaledVector(corrVec, -invMassB);
+      }
+    }
+  }
+
+  // Update beam visuals & stress colors
+  for (const b of beams) {
+    if (b.broken) continue;
+    updateBeamTransform(b);
+    const s = THREE.MathUtils.clamp(b.stress, 0, 1.1);
+    const c = new THREE.Color();
+    if (s < 0.45) {
+      c.setHex(0x22c55e).lerp(new THREE.Color(0xeab308), s / 0.45);
+    } else {
+      c.setHex(0xeab308).lerp(new THREE.Color(0xef4444), (s - 0.45) / 0.55);
+    }
+    b.mesh.material.color.copy(c);
+  }
+}
+
+function stepTrain(dt) {
+  const targetSpeed = 5.4;
+
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
+
+    if (!v.derailed) {
+      const frontL = sampleRailAt(v.pos.x + v.length * 0.32, -RAIL_Z);
+      const frontR = sampleRailAt(v.pos.x + v.length * 0.32, RAIL_Z);
+      const rearL = sampleRailAt(v.pos.x - v.length * 0.32, -RAIL_Z);
+      const rearR = sampleRailAt(v.pos.x - v.length * 0.32, RAIL_Z);
+
+      if (!frontL.supported || !frontR.supported || !rearL.supported || !rearR.supported) {
+        v.derailed = true;
+        v.angVelZ = -1.4 - Math.random() * 0.6;
+        spawnBurst(v.pos, 16, 0xf97316, 8, 1.3);
+        showToast('Kisiklott a szerelvény!', 'error');
+      } else {
+        const yFront = (frontL.y + frontR.y) * 0.5;
+        const yRear = (rearL.y + rearR.y) * 0.5;
+        const yCenter = (yFront + yRear) * 0.5;
+        const slope = Math.atan2(yFront - yRear, v.length * 0.64);
+        const roll = Math.atan2((frontL.y + rearL.y) * 0.5 - (frontR.y + rearR.y) * 0.5, 2 * RAIL_Z);
+
+        // Drive or follow coupling
+        if (i === 0) {
+          v.vel.x = THREE.MathUtils.lerp(v.vel.x, targetSpeed - Math.sin(slope) * 4.0, dt * 2.5);
+        } else {
+          const lead = vehicles[i - 1];
+          const desiredX = lead.pos.x - (lead.length * 0.5 + v.length * 0.5 + 0.5);
+          v.vel.x = (desiredX - v.pos.x) / Math.max(dt, 0.016);
+        }
+
+        v.pos.x += v.vel.x * dt;
+        v.pos.y = THREE.MathUtils.lerp(v.pos.y, yCenter, 0.45);
+        v.rotZ = THREE.MathUtils.lerp(v.rotZ, slope, 0.35);
+        v.rotX = THREE.MathUtils.lerp(v.rotX, roll, 0.35);
+      }
+    }
+
+    if (v.derailed) {
+      v.vel.y += GRAVITY * dt;
+      v.pos.addScaledVector(v.vel, dt);
+      v.rotZ += v.angVelZ * dt;
+      if (v.pos.y <= -11.5) {
+        if (Math.abs(v.vel.y) > 2.5) {
+          spawnBurst(v.pos, 22, 0x38bdf8, 10, 1.5);
+          spawnBurst(v.pos, 14, 0xfbbf24, 9, 1.2);
+        }
+        v.pos.y = -11.5;
+        v.vel.multiplyScalar(0.4);
+        v.angVelZ *= 0.5;
+      }
+    }
+
+    v.mesh.position.copy(v.pos);
+    v.mesh.rotation.set(v.rotX, 0, v.rotZ);
+  }
+
+  // Steam puffs from locomotive
+  steamTimer += dt;
+  if (steamTimer > 0.09 && !vehicles[0].derailed) {
+    steamTimer = 0;
+    const loco = vehicles[0];
+    const puffPos = new THREE.Vector3(loco.pos.x + 1.5, loco.pos.y + 3.1, loco.pos.z);
+    spawnParticle(puffPos, new THREE.Vector3(-1.2, 3.2, (Math.random() - 0.5) * 0.8), 0xf1f5f9, 1.1, 1.4);
+  }
+
+  // Check Win / Loss conditions
+  if (state.phase === 'test') {
+    const allCrossed = vehicles.every(v => !v.derailed && v.pos.x >= 20.5);
+    const anyCrashed = vehicles.some(v => v.derailed && v.pos.y <= -10.5);
+    if (allCrossed) {
+      state.phase = 'ended';
+      showResultModal(true);
+    } else if (anyCrashed) {
+      state.phase = 'ended';
+      setTimeout(() => showResultModal(false), 900);
+    }
+  }
+}
+
+// ============================================================================
+// 10. AI-ROBOT BUILDER & HALLUCINATIONS
+// ============================================================================
+function runAiCommand(promptText) {
+  if (state.phase !== 'build') {
+    showToast('Előbb állítsd vissza az építési módot (ÚJRAÉPÍTÉS)!', 'warn');
+    return;
+  }
+
+  const p = promptText.toLowerCase();
+  if (p.includes('újra')) {
+    resetBridge(false);
+    promptText = state.lastAiPrompt;
+  } else {
+    state.lastAiPrompt = promptText;
+  }
+
+  aiQueue.length = 0;
+  const xs = [-16, -12, -8, -4, 0, 4, 8, 12, 16];
+  const hallucinate = Math.random() < 0.30; // ~30% AI hallucination chance!
+  state.aiHallucinated = hallucinate;
+  let hallMsg = '';
+
+  const queueBeam = (x1, y1, x2, y2, matType) => {
+    for (const z of [-RAIL_Z, RAIL_Z]) {
+      const nA = nodeMap.get(nodeKey(x1, y1, z));
+      const nB = nodeMap.get(nodeKey(x2, y2, z));
+      if (nA && nB) aiQueue.push({ nA, nB, matType });
+    }
+  };
+
+  if (p.includes('pillér') || p.includes('kanyon')) {
+    // Build canyon floor pillars at x = -8, 0, +8
+    for (const px of [-8, 0, 8]) {
+      queueBeam(px, -12, px, -8, 'steel');
+      queueBeam(px, -8, px, -4, 'steel');
+      queueBeam(px, -4, px, 0, 'steel');
+      if (hallucinate && px === 0) {
+        // Absurdly tall tower hallucination
+        queueBeam(px, 0, px, 4, 'scaffold');
+        queueBeam(px, 4, px, 8, 'scaffold');
+        hallMsg = 'AI-Hallucináció: Feleslegesen magas 8m-es kilátótornyot épített a kanyon közepére!';
+      }
+    }
+  } else if (p.includes('erősít') || p.includes('sín')) {
+    // Reinforce deck & add rails
+    for (let i = 0; i < xs.length - 1; i++) {
+      queueBeam(xs[i], 0, xs[i + 1], 0, 'rail');
+      queueBeam(xs[i], 0, xs[i], -4, 'steel');
+      queueBeam(xs[i], -4, xs[i + 1], -4, 'steel');
+      queueBeam(xs[i], -4, xs[i + 1], 0, 'steel');
+    }
+    if (hallucinate) {
+      hallMsg = 'AI-Hallucináció: A középső mezőbe acél helyett sima fa gerendát rakott ("Költségcsökkentés")!';
+    }
+  } else {
+    // Full truss bridge (steel or wood)
+    const isWood = p.includes('fa') || p.includes('olcsó');
+    const chordMat = isWood ? 'wood' : 'steel';
+
+    for (let i = 0; i < xs.length - 1; i++) {
+      const x1 = xs[i], x2 = xs[i + 1];
+      // Step 1: Robot builds work scaffolding below so it can roll out!
+      queueBeam(x1, -4, x2, -4, 'scaffold');
+      queueBeam(x1, 0, x1, -4, 'scaffold');
+
+      // Step 2: Deck rail
+      queueBeam(x1, 0, x2, 0, 'rail');
+
+      // Step 3: Upper truss & diagonals
+      if (i === 0) queueBeam(x1, 0, x1, 4, chordMat);
+      queueBeam(x2, 0, x2, 4, chordMat);
+      queueBeam(x1, 4, x2, 4, chordMat);
+
+      // Skip diagonal on hallucination!
+      if (hallucinate && (i === 3 || i === 4)) {
+        hallMsg = 'AI-Hallucináció: Kihagyta a középső átlós merevítőket ("A háromszögek túl mainstream-ek")!';
+      } else {
+        const diagMat = (hallucinate && i === 2) ? 'wood' : chordMat;
+        if (hallucinate && i === 2) {
+          hallMsg = 'AI-Hallucináció: Gyenge fát tett egy nagy terhelésű acél csomópontba!';
+        }
+        queueBeam(x1, 0, x2, 4, diagMat);
+      }
+    }
+  }
+
+  // Activate robots on left bank
+  aiRobots[0].mesh.visible = true;
+  aiRobots[1].mesh.visible = true;
+  aiRobots[0].pos.set(-16, 0, -RAIL_Z);
+  aiRobots[1].pos.set(-16, 0, RAIL_Z);
+
+  if (hallucinate && hallMsg) {
+    showToast('⚠️ ' + hallMsg, 'ai');
+  } else {
+    showToast('🤖 AI-Robotok elindultak a partról!', 'ai');
+  }
+}
+
+function stepAiRobots(dt) {
+  if (aiQueue.length === 0) {
+    aiRobots.forEach(r => { r.mesh.visible = false; });
+    return;
+  }
+
+  aiBuildTimer += dt;
+  if (aiBuildTimer >= 0.085) {
+    aiBuildTimer = 0;
+    // Pop next grounded-reachable beam
+    let placed = false;
+    for (let i = 0; i < aiQueue.length; i++) {
+      const item = aiQueue[i];
+      if (item.nA.grounded || item.nB.grounded) {
+        aiQueue.splice(i, 1);
+        addBeam(item.nA, item.nB, item.matType, true);
+        // Move corresponding robot to build site
+        const r = item.nA.z < 0 ? aiRobots[0] : aiRobots[1];
+        r.target.copy(item.nA.basePos);
+        spawnBurst(item.nB.basePos, 4, 0x38bdf8, 3.5, 0.7);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) aiQueue.length = 0;
+  }
+
+  // Smoothly roll robots along the built structure
+  for (const r of aiRobots) {
+    if (!r.mesh.visible) continue;
+    r.pos.lerp(r.target, dt * 8);
+    r.mesh.position.copy(r.pos);
+    r.arm.rotation.z = -0.45 + Math.sin(performance.now() * 0.015) * 0.25;
+  }
+}
+
+// ============================================================================
+// 11. RAYCASTING & INTERACTIVE MANUAL BUILDING
+// ============================================================================
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDownPos = { x: 0, y: 0 };
+
+// Ghost preview beam
+const ghostMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+const ghostBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 8), ghostMat);
+ghostBeam.visible = false;
+scene.add(ghostBeam);
+
+function updatePointer(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (state.phase !== 'build' || state.mode === 'ai') {
+    ghostBeam.visible = false;
+    return;
+  }
+  if (state.selectedNodeId === null) {
+    ghostBeam.visible = false;
+    return;
+  }
+  updatePointer(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(nodeGroup.children, false);
+  if (hits.length > 0) {
+    const nA = nodes.find(n => n.id === state.selectedNodeId);
+    const nB = nodes.find(n => n.id === hits[0].object.userData.nodeId);
+    if (nA && nB && nA !== nB) {
+      const check = canPlaceBeam(nA, nB, state.tool, false);
+      ghostMat.color.setHex(check.ok ? 0x22c55e : 0xef4444);
+      const dir = new THREE.Vector3().subVectors(nB.basePos, nA.basePos);
+      ghostBeam.position.copy(nA.basePos).addScaledVector(dir, 0.5);
+      ghostBeam.scale.set(1, dir.length(), 1);
+      ghostBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      ghostBeam.visible = true;
+      return;
+    }
+  }
+  ghostBeam.visible = false;
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  const dx = e.clientX - pointerDownPos.x;
+  const dy = e.clientY - pointerDownPos.y;
+  if (Math.hypot(dx, dy) > 8) return; // Was a camera drag, not a click/tap
+
+  if (state.phase !== 'build') return;
+  if (state.mode === 'ai') {
+    showToast('AI-Robot módban az AI épít! Válts Kézi vagy Hibrid módra.', 'warn');
+    return;
+  }
+
+  updatePointer(e);
+  raycaster.setFromCamera(pointer, camera);
+
+  // Delete tool
+  if (state.tool === 'delete') {
+    const beamHits = raycaster.intersectObjects(beamGroup.children, false);
+    if (beamHits.length > 0) {
+      const beam = beams.find(b => b.id === beamHits[0].object.userData.beamId);
+      if (beam) {
+        removeBeam(beam, true);
+        if (state.mirrorZ) {
+          const mirrorA = nodeMap.get(nodeKey(beam.nA.x, beam.nA.y, -beam.nA.z));
+          const mirrorB = nodeMap.get(nodeKey(beam.nB.x, beam.nB.y, -beam.nB.z));
+          const mb = getBeamBetween(mirrorA, mirrorB);
+          if (mb) removeBeam(mb, true);
+        }
+      }
+    }
+    return;
+  }
+
+  // Node click
+  const nodeHits = raycaster.intersectObjects(nodeGroup.children, false);
+  if (nodeHits.length > 0) {
+    const clickedNode = nodes.find(n => n.id === nodeHits[0].object.userData.nodeId);
+    if (!clickedNode) return;
+
+    // If no node selected yet:
+    if (state.selectedNodeId === null) {
+      // If clicked a grounded node within reach, or to move worker:
+      if (clickedNode.grounded && worker.pos.distanceTo(clickedNode.basePos) <= CRANE_REACH) {
+        worker.currentNodeId = clickedNode.id;
+        worker.targetNodeId = clickedNode.id;
+        state.selectedNodeId = clickedNode.id;
+      } else if (clickedNode.grounded) {
+        // Walk/move worker toward grounded node
+        worker.currentNodeId = clickedNode.id;
+        worker.targetNodeId = clickedNode.id;
+        state.selectedNodeId = clickedNode.id;
+        showToast('Munkás áthelyezve a kiválasztott stabil pontra.', 'success');
+      } else {
+        showToast('Csak stabil (földhöz kötött) pontról indíthatsz építést!', 'warn');
+      }
+    } else {
+      const nA = nodes.find(n => n.id === state.selectedNodeId);
+      const nB = clickedNode;
+      if (nA === nB) {
+        state.selectedNodeId = null;
+        ghostBeam.visible = false;
+        return;
+      }
+      const placed = addBeam(nA, nB, state.tool, false);
+      if (placed) {
+        if (state.mirrorZ) {
+          const mA = nodeMap.get(nodeKey(nA.x, nA.y, -nA.z));
+          const mB = nodeMap.get(nodeKey(nB.x, nB.y, -nB.z));
+          if (mA && mB) addBeam(mA, mB, state.tool, true);
+        }
+        // Advance worker onto newly grounded node if within reach
+        if (nB.grounded) {
+          worker.currentNodeId = nB.id;
+          worker.targetNodeId = nB.id;
+        }
+        state.selectedNodeId = null;
+        ghostBeam.visible = false;
+      }
+    }
+  } else {
+    state.selectedNodeId = null;
+    ghostBeam.visible = false;
+  }
+});
+
+// ============================================================================
+// 12. UI HANDLERS & TOASTS
+// ============================================================================
+function showToast(msg, type = 'info') {
+  const wrap = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 250);
+  }, 3200);
+}
+
+function updateStatsUI() {
+  document.getElementById('stat-budget').textContent = `$${state.budgetUsed.toLocaleString()} / $${BUDGET_MAX.toLocaleString()}`;
+  const stab = Math.max(0, Math.round((1 - Math.min(1, state.maxStressRatio)) * 100));
+  document.getElementById('stat-stability').textContent = `${stab}%`;
+  const fill = document.getElementById('stability-fill');
+  fill.style.width = `${stab}%`;
+  fill.style.backgroundColor = stab > 55 ? '#22c55e' : stab > 25 ? '#f59e0b' : '#ef4444';
+
+  const scaffCount = beams.filter(b => !b.broken && b.type === 'scaffold').length;
+  document.getElementById('stat-scaffolds').textContent = `${scaffCount} db`;
+}
+
+function showResultModal(won) {
+  const modal = document.getElementById('result-modal');
+  const title = document.getElementById('modal-title');
+  const desc = document.getElementById('modal-desc');
+  if (won) {
+    title.textContent = '🎉 Sikeres Átkelés!';
+    title.style.color = '#22c55e';
+    desc.textContent = 'A gőzmozdony és a két tehervagon épségben átért a kanyon túlpartjára!';
+  } else {
+    title.textContent = '💥 A Híd Összeomlott!';
+    title.style.color = '#ef4444';
+    desc.textContent = 'A szerkezet nem bírta el a szerelvény súlyát, és a vonat a kanyonba zuhant. Próbálj erősebb acél merevítőket használni!';
+  }
+  document.getElementById('modal-cost').textContent = `$${state.budgetUsed.toLocaleString()}`;
+  document.getElementById('modal-stress').textContent = `${Math.round(state.maxStressRatio * 100)}%`;
+  modal.classList.add('open');
+}
+
+document.getElementById('modal-close-btn').addEventListener('click', () => {
+  document.getElementById('result-modal').classList.remove('open');
+  resetToBuildMode();
+});
+
+// Mode Switcher
+document.querySelectorAll('#mode-switcher .mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#mode-switcher .mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.mode = btn.dataset.mode;
+
+    const aiBar = document.getElementById('ai-bar');
+    const hint = document.getElementById('help-hint');
+    if (state.mode === 'manual') {
+      aiBar.classList.add('hidden');
+      worker.mesh.visible = true;
+      hint.textContent = '👷 Kézi mód: Kattints egy stabil pontra, majd húzz gerendát a daru hatósugarán belül!';
+    } else if (state.mode === 'ai') {
+      aiBar.classList.remove('hidden');
+      worker.mesh.visible = false;
+      hint.textContent = '🤖 AI-Robot mód: Adj parancsot a robotoknak! Vigyázz, néha hallucinálnak (~30% esély)!';
+    } else {
+      aiBar.classList.remove('hidden');
+      worker.mesh.visible = true;
+      hint.textContent = '⚡ Hibrid mód: Építs AI-robotokkal, majd javítsd ki a hibáikat kézzel!';
+    }
+  });
+});
+
+// Tools
+document.querySelectorAll('#tools-bar .tool-btn[data-tool]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tools-bar .tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tool = btn.dataset.tool;
+    state.selectedNodeId = null;
+    ghostBeam.visible = false;
+  });
+});
+
+document.getElementById('mirror-btn').addEventListener('click', (e) => {
+  state.mirrorZ = !state.mirrorZ;
+  e.target.textContent = `🪞 Szimmetria: ${state.mirrorZ ? 'BE' : 'KI'}`;
+});
+
+// AI Prompt Controls
+document.getElementById('ai-send-btn').addEventListener('click', () => {
+  const input = document.getElementById('ai-prompt-input');
+  const txt = input.value.trim() || 'Építs acél rácsos hidat!';
+  runAiCommand(txt);
+});
+
+document.getElementById('ai-prompt-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('ai-send-btn').click();
+});
+
+document.querySelectorAll('.ai-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    runAiCommand(chip.dataset.prompt);
+  });
+});
+
+// Launch Train
+document.getElementById('btn-launch').addEventListener('click', () => {
+  if (state.phase !== 'build') return;
+  if (aiQueue.length > 0) {
+    showToast('Várd meg, amíg az AI-robotok befejezik az építést!', 'warn');
+    return;
+  }
+  state.phase = 'test';
+  state.maxStressRatio = 0;
+  state.selectedNodeId = null;
+  ghostBeam.visible = false;
+  worker.mesh.visible = false;
+  document.getElementById('btn-launch').disabled = true;
+  showToast('🚂 A gőzmozdony elindult!', 'success');
+});
+
+// Demolish Scaffolding
+document.getElementById('btn-demolish').addEventListener('click', () => {
+  if (state.phase !== 'build') {
+    showToast('Teszt közben nem bontható le az állványzat!', 'warn');
+    return;
+  }
+  const scaffolds = beams.filter(b => !b.broken && b.type === 'scaffold');
+  if (scaffolds.length === 0) {
+    showToast('Nincs elbontandó állványzat.', 'info');
+    return;
+  }
+  for (const s of scaffolds) {
+    const mid = new THREE.Vector3().addVectors(s.nA.pos, s.nB.pos).multiplyScalar(0.5);
+    spawnBurst(mid, 4, 0xf59e0b, 3, 0.7);
+    removeBeam(s, true);
+  }
+  showToast(`🧹 ${scaffolds.length} állványzat elem elbontva!`, 'success');
+});
+
+// Reset / Rebuild
+function resetToBuildMode() {
+  state.phase = 'build';
+  state.maxStressRatio = 0;
+  document.getElementById('btn-launch').disabled = false;
+  if (state.mode !== 'ai') worker.mesh.visible = true;
+
+  for (const n of nodes) {
+    n.pos.copy(n.basePos);
+    n.prevPos.copy(n.basePos);
+  }
+  for (const b of beams) {
+    b.broken = false;
+    b.stress = 0;
+    b.overloadSteps = 0;
+    b.mesh.visible = true;
+    b.mesh.material.color.setHex(MATERIALS[b.type].color);
+    updateBeamTransform(b);
+  }
+  createTrain();
+  recomputeConnectivity();
+}
+
+function resetBridge(clearAll = true) {
+  resetToBuildMode();
+  if (clearAll) {
+    while (beams.length) removeBeam(beams[0], false);
+    state.budgetUsed = 0;
+    aiQueue.length = 0;
+    worker.currentNodeId = nodeMap.get(nodeKey(-16, 0, RAIL_Z)).id;
+    worker.pos.set(-16, 0, RAIL_Z);
+    worker.falling = false;
+    updateStatsUI();
+  }
+}
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if (state.phase !== 'build') {
+    resetToBuildMode();
+    showToast('Híd visszaállítva építési állapotba!', 'info');
+  } else {
+    resetBridge(true);
+    showToast('Pálya teljesen törölve!', 'info');
+  }
+});
+
+// ============================================================================
+// 13. MAIN ANIMATION LOOP
+// ============================================================================
+let lastTime = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.033, (now - lastTime) / 1000);
+  lastTime = now;
+
+  controls.update();
+
+  // Update node visual highlights in build mode
+  for (const n of nodes) {
+    if (!n.mesh) continue;
+    n.mesh.visible = state.phase === 'build';
+    if (state.phase === 'build') {
+      const isSelected = n.id === state.selectedNodeId;
+      const inReach = worker.pos.distanceTo(n.basePos) <= CRANE_REACH;
+      if (isSelected) {
+        n.mesh.material.color.setHex(0x38bdf8);
+        n.mesh.material.opacity = 1.0;
+        n.mesh.scale.setScalar(1.4);
+      } else if (n.fixed) {
+        n.mesh.material.color.setHex(0x22c55e);
+        n.mesh.material.opacity = 0.95;
+        n.mesh.scale.setScalar(1.0);
+      } else if (n.grounded) {
+        n.mesh.material.color.setHex(0x38bdf8);
+        n.mesh.material.opacity = 0.85;
+        n.mesh.scale.setScalar(1.05);
+      } else {
+        n.mesh.material.color.setHex(inReach ? 0x94a3b8 : 0x334155);
+        n.mesh.material.opacity = inReach ? 0.55 : 0.22;
+        n.mesh.scale.setScalar(0.85);
+      }
+    }
+  }
+
+  // Update Worker movement or fall
+  if (worker.mesh && worker.mesh.visible) {
+    if (worker.falling) {
+      worker.vy += GRAVITY * dt;
+      worker.pos.y += worker.vy * dt;
+      if (worker.pos.y < -12) {
+        worker.falling = false;
+        worker.currentNodeId = nodeMap.get(nodeKey(-16, 0, RAIL_Z)).id;
+        worker.pos.set(-16, 0, RAIL_Z);
+        showToast('A munkás visszakerült a bal partra!', 'info');
+      }
+    } else {
+      const targetNode = nodes.find(n => n.id === worker.currentNodeId);
+      if (targetNode) {
+        worker.pos.lerp(targetNode.basePos, dt * 9);
+      }
+    }
+    worker.mesh.position.copy(worker.pos);
+    worker.reachRing.rotation.z += dt * 0.4;
+  }
+
+  if (state.phase === 'build') {
+    stepAiRobots(dt);
+  } else if (state.phase === 'test' || state.phase === 'ended') {
+    stepPhysics(dt);
+    stepTrain(dt);
+    updateStatsUI();
+  }
+
+  updateParticles(dt);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+updateStatsUI();
+loadingOverlay.classList.add('hidden');
+requestAnimationFrame(animate);
+} catch (err) {
+  console.error('Initialization failed:', err);
+  if (loadingOverlay) loadingOverlay.classList.remove('hidden');
+  const spinner = loadingOverlay ? loadingOverlay.querySelector('.spinner') : null;
+  if (spinner) spinner.style.display = 'none';
+  if (loadingText) {
+    loadingText.textContent = `Hiba a 3D motor indításakor: ${err && err.message ? err.message : String(err)}`;
+  }
+}
+</script>
+</body>
+</html>
